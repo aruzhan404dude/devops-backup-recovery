@@ -1,3 +1,11 @@
+      - name: Install Ansible
+        run: pip install ansible-core
+
+      - name: Validate Ansible playbook
+        run: ansible-playbook -i localhost, ansible/deploy.yml --syntax-check
+
+      - name: Ansible deployment
+        run: ansible-playbook -i localhost, ansible/deploy.yml
 name: BackupGuard CI/CD
 on: [push, pull_request, workflow_dispatch]
 permissions:
