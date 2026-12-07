@@ -1,0 +1,24 @@
+---
+- name: Deploy BackupGuard on local Linux or WSL Docker host
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+    - name: Reconcile Compose services
+      ansible.builtin.command: docker compose up -d --build --wait
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      register: deployed
+      changed_when: "'Created' in deployed.stderr or 'Started' in deployed.stderr or 'Recreated' in deployed.stderr"
+    - name: Check local application
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/health
+        status_code: 200
+        return_content: true
+      register: health
+      until: health.status == 200
+      retries: 15
+      delay: 2

@@ -1,0 +1,8 @@
+.git
+data
+docs
+tests
+ansible
+monitoring
+__pycache__
+.github

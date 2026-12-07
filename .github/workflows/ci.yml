@@ -1,0 +1,38 @@
+name: BackupGuard CI/CD
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Unit and HTTP tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate Compose
+        run: docker compose config --quiet
+      - name: Build Docker image
+        run: docker compose build app
+      - name: Deploy local test environment
+        run: docker compose up -d --wait --wait-timeout 120
+      - name: Smoke test
+        run: python tests/smoke.py
+      - name: Verify monitoring
+        run: |
+          for i in $(seq 1 20); do
+            curl -fsS 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22backupguard%22%7D' | python -c 'import json,sys; d=json.load(sys.stdin); assert any(x["value"][1]=="1" for x in d["data"]["result"])' && break
+            if [ "$i" = 20 ]; then exit 1; fi
+            sleep 3
+          done
+          curl --retry 10 --retry-delay 3 --retry-connrefused -fsS http://localhost:3000/api/health
+      - name: Collect logs
+        if: always()
+        run: docker compose logs --no-color > pipeline-log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: pipeline-log, path: pipeline-log.txt}
+      - name: Clean test environment
+        if: always()
+        run: docker compose down -v
