@@ -1,0 +1,12 @@
+groups:
+  - name: backupguard
+    rules:
+      - alert: BackupGuardDown
+        expr: up{job="backupguard"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "BackupGuard target unavailable"}
+      - alert: BackupFailed
+        expr: increase(backup_failure_total[5m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Backup operation failed"}
